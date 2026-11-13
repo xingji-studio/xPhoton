@@ -106,6 +106,13 @@ struct Flow
 
     void add(int id, int w, const char *key, const char *fallback, const char *icon = NULL)
     {
+        bool tool_button = id >= CMD_TOOL && id < CMD_TOOL + TOOL_COUNT;
+        const char *label = app.tr(key, fallback);
+        if (label && label[0])
+        {
+            int padding = tool_button ? 12 : icon ? 40 : 18;
+            w = maximum(w, (int)xapi_CalcTextWidth((char *)label, tool_button ? 12 : 13) + padding);
+        }
         w = minimum(w, maximum(1, app.width - 16));
         if (x + w > app.width - 8 && x > 8)
         {
@@ -327,11 +334,14 @@ void App::layout()
     vertical_thumb   = {vertical_scroll.x,
                         vertical_scroll.y + view.scroll_y * (view.area.h - thumb_h) / maximum(1, scaled_h - view.area.h),
                         10, thumb_h};
-    int y            = maximum(0, height - 27);
-    control(*this, CMD_ZOOM_OUT, {maximum(0, width - 218), y, 26, 24}, "", "-");
-    control(*this, CMD_ACTUAL_SIZE, {maximum(0, width - 188), y, 64, 24}, "", "");
-    control(*this, CMD_ZOOM_IN, {maximum(0, width - 120), y, 26, 24}, "", "+");
-    control(*this, CMD_FIT, {maximum(0, width - 90), y, 82, 24}, "xphoton.control.fit", "适应窗口");
+    int y = maximum(0, height - 27);
+    int fit_width = maximum(82, (int)xapi_CalcTextWidth((char *)tr("xphoton.control.fit", "适应窗口"), 13) + 18);
+    fit_width = minimum(fit_width, maximum(1, width - 144));
+    int fit_x = maximum(0, width - fit_width - 8);
+    control(*this, CMD_ZOOM_OUT, {maximum(0, fit_x - 128), y, 26, 24}, "", "-");
+    control(*this, CMD_ACTUAL_SIZE, {maximum(0, fit_x - 98), y, 64, 24}, "", "");
+    control(*this, CMD_ZOOM_IN, {maximum(0, fit_x - 30), y, 26, 24}, "", "+");
+    control(*this, CMD_FIT, {fit_x, y, fit_width, 24}, "xphoton.control.fit", "适应窗口");
     overlay_controls(*this);
 }
 
@@ -506,7 +516,8 @@ static void draw_control(App &app, const Control &item, bool menu_item = false)
         ty = xtext_reference_y(item.rect.y + 25, item.rect.h - 25, XTEXT_FONT_UI, 12);
     }
     if (item.id >= CMD_MODAL_SAVE && item.id <= CMD_MODAL_OK)
-        xapi_DrawTextInRect(app.window, item.rect.x, item.rect.y, item.rect.w, item.rect.h, (char *)label, 13, color);
+        xtext_draw_ui_wrapped_rect(app.window, item.rect.x + 4, item.rect.y, item.rect.w - 8,
+                                   item.rect.h, label, 13, color, 8);
     else
         text(app, tx, ty, label, color, tool_button ? 12 : 13, item.rect.x + item.rect.w - tx - 5);
 }
