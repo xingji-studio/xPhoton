@@ -27,22 +27,22 @@ App::App()
     horizontal_scroll = vertical_scroll = horizontal_thumb = vertical_thumb = {0, 0, 0, 0};
 }
 
-const char *App::tr(const char *zh, const char *en) const
+const char *App::tr(const char *key, const char *fallback) const
 {
-    return xj380_tr_lang(language, zh, en);
+    return xj380_tr_key_lang(language, key, fallback);
 }
 
 bool App::initialize()
 {
     language = xj380_read_language();
     if (!canvas.create(800, 600)) return false;
-    set_status("就绪", "Ready");
+    set_status("xphoton.text.ready", "就绪");
     return true;
 }
 
-void App::set_status(const char *zh, const char *en)
+void App::set_status(const char *key, const char *fallback)
 {
-    snprintf(status, sizeof(status), "%s", tr(zh, en));
+    snprintf(status, sizeof(status), "%s", tr(key, fallback));
     repaint_ui = true;
 }
 
@@ -50,7 +50,7 @@ void App::update_title()
 {
     if (!window) return;
     char title[576];
-    snprintf(title, sizeof(title), "%s%s - xPhoton", path[0] ? path : tr("未命名", "Untitled"),
+    snprintf(title, sizeof(title), "%s%s - xPhoton", path[0] ? path : tr("xphoton.text.untitled", "未命名"),
              history.dirty() ? " *" : "");
     xapi_SetWindowTitle(window, title);
 }
@@ -70,13 +70,13 @@ void App::invalidate_all()
 bool App::begin_edit()
 {
     if (history.begin(canvas)) return true;
-    set_status("内存不足，操作未开始", "Not enough memory to start this operation");
+    set_status("xphoton.text.not_enough_memory_to_start_this_operation", "内存不足，操作未开始");
     return false;
 }
 
 void App::commit_edit()
 {
-    if (!history.commit(canvas)) set_status("内存不足，已还原本次操作", "Not enough memory; operation was restored");
+    if (!history.commit(canvas)) set_status("xphoton.text.not_enough_memory_operation_was_restored", "内存不足，已还原本次操作");
     view.constrain(canvas);
     update_title();
     repaint_ui = true;
@@ -105,7 +105,7 @@ void App::input_lost()
         layout();
     }
     ctrl = shift = space = false;
-    set_status("输入过快，已取消当前拖动；请继续操作", "Input queue recovered; the current drag was cancelled");
+    set_status("xphoton.text.input_queue_recovered_the_current_drag_was_cancelled", "输入过快，已取消当前拖动；请继续操作");
 }
 
 static bool absolute_image_path(const char *filename, char *output, size_t capacity)
@@ -146,12 +146,12 @@ bool App::load(const char *filename)
     char source_path[512];
     if (!absolute_image_path(filename, source_path, sizeof(source_path)))
     {
-        set_status("图片路径为空或过长", "The image path is empty or too long");
+        set_status("xphoton.text.the_image_path_is_empty_or_too_long", "图片路径为空或过长");
         return false;
     }
     if (xj380_ensure_file_access(source_path, XFA_READ) < 0)
     {
-        set_status("未获得读取权限，原画布已保留", "Read permission denied; the current canvas was kept");
+        set_status("xphoton.text.read_permission_denied_the_current_canvas_was_kept", "未获得读取权限，原画布已保留");
         return false;
     }
     filename = source_path;
@@ -159,19 +159,18 @@ bool App::load(const char *filename)
     xapi_GetPicSize(&w, &h, (char *)filename);
     if (w > MAX_SIDE || h > MAX_SIDE || !Canvas::valid_size((int)w, (int)h))
     {
-        set_status("无法打开图片，或图片超过 8192 边长 / 800 万像素限制",
-                   "Cannot open image, or image exceeds size limits");
+        set_status("xphoton.text.cannot_open_image_or_image_exceeds_size_limits", "无法打开图片，或图片超过 8192 边长 / 800 万像素限制");
         return false;
     }
     Canvas image;
     if (!image.create((int)w, (int)h))
     {
-        set_status("内存不足，无法打开图片", "Not enough memory to open image");
+        set_status("xphoton.text.not_enough_memory_to_open_image", "内存不足，无法打开图片");
         return false;
     }
     if (!xapi_LoadPicture((XCOLORA *)image.pixels, w, h, (char *)filename))
     {
-        set_status("图片解码失败，原画布已保留", "Image decoding failed; the current canvas was kept");
+        set_status("xphoton.text.image_decoding_failed_the_current_canvas_was_kept", "图片解码失败，原画布已保留");
         return false;
     }
     cancel_drag();
@@ -181,7 +180,7 @@ bool App::load(const char *filename)
     snprintf(path, sizeof(path), "%s", filename);
     view.fit(canvas);
     update_title();
-    set_status("图片已打开", "Image opened");
+    set_status("xphoton.text.image_opened", "图片已打开");
     invalidate_all();
     return true;
 }
@@ -206,7 +205,7 @@ bool App::save(bool save_as)
         }
         char   chosen[512] = {};
         UINT64 result =
-            xapi_FileDialog(XAPI_FILE_DIALOG_SAVE, (char *)tr("保存图片（PNG / BMP）", "Save image (PNG / BMP)"),
+            xapi_FileDialog(XAPI_FILE_DIALOG_SAVE, (char *)tr("xphoton.text.save_image_png_bmp", "保存图片（PNG / BMP）"),
                             filename, chosen, sizeof(chosen));
         discard_input();
         ctrl = shift = space = false;
@@ -220,7 +219,7 @@ bool App::save(bool save_as)
         {
             if (strlen(filename) + 4 >= sizeof(filename))
             {
-                set_status("路径过长", "Path is too long");
+                set_status("xphoton.text.path_is_too_long", "路径过长");
                 return false;
             }
             strcat(filename, ".png");
@@ -228,7 +227,7 @@ bool App::save(bool save_as)
     }
     if (xj380_ensure_file_access(filename, XFA_WRITE | XFA_CREATE) < 0)
     {
-        set_status("未获得保存权限，画布修改仍保留", "Save permission denied; canvas changes were kept");
+        set_status("xphoton.text.save_permission_denied_canvas_changes_were_kept", "未获得保存权限，画布修改仍保留");
         return false;
     }
     struct stat st;
@@ -245,7 +244,7 @@ bool App::write_to(const char *filename)
 {
     if (xj380_ensure_file_access(filename, XFA_WRITE | XFA_CREATE) < 0)
     {
-        set_status("未获得保存权限，画布修改仍保留", "Save permission denied; canvas changes were kept");
+        set_status("xphoton.text.save_permission_denied_canvas_changes_were_kept", "未获得保存权限，画布修改仍保留");
         return false;
     }
     char     recovery[576];
@@ -253,21 +252,21 @@ bool App::write_to(const char *filename)
     if (result != IO_OK)
     {
         if (result == IO_FORMAT)
-            set_status("请使用 .png 或 .bmp 扩展名保存", "Please save with a .png or .bmp extension");
+            set_status("xphoton.text.please_save_with_a_png_or_bmp_extension", "请使用 .png 或 .bmp 扩展名保存");
         else if (result == IO_RECOVERY)
         {
-            snprintf(status, sizeof(status), "%s: %.140s", tr("原文件保留于", "Original file retained at"), recovery);
+            snprintf(status, sizeof(status), "%s: %.140s", tr("xphoton.text.original_file_retained_at", "原文件保留于"), recovery);
             repaint_ui = true;
         }
         else
-            set_status("保存失败，画布修改仍保留", "Save failed; canvas changes are still available");
+            set_status("xphoton.text.save_failed_canvas_changes_are_still_available", "保存失败，画布修改仍保留");
         invalidate_all();
         return false;
     }
     snprintf(path, sizeof(path), "%s", filename);
     history.mark_saved();
     update_title();
-    set_status("图片已保存", "Image saved");
+    set_status("xphoton.text.image_saved", "图片已保存");
     invalidate_all();
     return true;
 }
@@ -312,7 +311,7 @@ void App::execute_document_command(int id)
     {
         char   chosen[512] = {};
         UINT64 result =
-            xapi_FileDialog(XAPI_FILE_DIALOG_OPEN, (char *)tr("打开图片", "Open image"), path, chosen, sizeof(chosen));
+            xapi_FileDialog(XAPI_FILE_DIALOG_OPEN, (char *)tr("xphoton.text.open_image", "打开图片"), path, chosen, sizeof(chosen));
         discard_input();
         ctrl = shift = space = false;
         if ((INT64)result >= 0 && chosen[0]) load(chosen);
@@ -333,7 +332,7 @@ void App::accept_modal()
     {
         if (strlen(input[0]) != 6)
         {
-            set_status("请输入六位十六进制颜色", "Enter six hexadecimal digits");
+            set_status("xphoton.text.enter_six_hexadecimal_digits", "请输入六位十六进制颜色");
             return;
         }
         unsigned value = 0;
@@ -358,7 +357,7 @@ void App::accept_modal()
         int w = atoi(input[0]), h = atoi(input[1]);
         if (!Canvas::valid_size(w, h))
         {
-            set_status("尺寸须为 1–8192，且总像素不超过 8,388,608", "Use 1-8192 per side, at most 8,388,608 pixels");
+            set_status("xphoton.text.use_1_8192_per_side_at_most_8_388_608_pixels", "尺寸须为 1–8192，且总像素不超过 8,388,608");
             return;
         }
         if (modal == MODAL_NEW)
@@ -366,7 +365,7 @@ void App::accept_modal()
             Canvas image;
             if (!image.create(w, h, secondary))
             {
-                set_status("内存不足", "Not enough memory");
+                set_status("xphoton.text.not_enough_memory", "内存不足");
                 return;
             }
             image.swap(canvas);
@@ -379,7 +378,7 @@ void App::accept_modal()
             if (!resize_image(canvas, w, h, modal == MODAL_IMAGE_SIZE, secondary))
             {
                 history.cancel(canvas);
-                set_status("内存不足", "Not enough memory");
+                set_status("xphoton.text.not_enough_memory", "内存不足");
                 return;
             }
             commit_edit();
@@ -389,7 +388,7 @@ void App::accept_modal()
         update_title();
     }
     modal = MODAL_NONE;
-    set_status("就绪", "Ready");
+    set_status("xphoton.text.ready", "就绪");
     invalidate_all();
 }
 
@@ -398,14 +397,14 @@ void App::copy_selection(bool cut)
     if (selection.empty()) return;
     if (!copy_region(canvas, selection, clipboard))
     {
-        set_status("内存不足", "Not enough memory");
+        set_status("xphoton.text.not_enough_memory", "内存不足");
         return;
     }
     size_t      bytes = sizeof(XClipImage) + (size_t)clipboard.width * clipboard.height * sizeof(Pixel);
     XClipImage *image = (XClipImage *)malloc(bytes);
     if (!image)
     {
-        set_status("内存不足", "Not enough memory");
+        set_status("xphoton.text.not_enough_memory", "内存不足");
         return;
     }
     *image = {sizeof(*image),
@@ -424,10 +423,10 @@ void App::copy_selection(bool cut)
     free(image);
     if (result < 0)
     {
-        set_status("复制失败，原图未更改", "Copy failed; image was preserved");
+        set_status("xphoton.text.copy_failed_image_was_preserved", "复制失败，原图未更改");
         return;
     }
-    set_status("已复制到系统剪贴板", "Copied to the system clipboard");
+    set_status("xphoton.text.copied_to_the_system_clipboard", "已复制到系统剪贴板");
     if (cut) delete_selection();
 }
 
@@ -441,7 +440,7 @@ void App::delete_selection()
 
 void App::paste()
 {
-    if (xapi_RequestPaste(window, 0) < 0) set_status("剪贴板中没有可粘贴的图像", "The clipboard has no image to paste");
+    if (xapi_RequestPaste(window, 0) < 0) set_status("xphoton.text.the_clipboard_has_no_image_to_paste", "剪贴板中没有可粘贴的图像");
 }
 
 void App::receive_paste(UINT64 paste_id)
@@ -488,7 +487,7 @@ void App::transform(Transform kind)
     if (!transform_image(canvas, kind))
     {
         history.cancel(canvas);
-        set_status("内存不足", "Not enough memory");
+        set_status("xphoton.text.not_enough_memory", "内存不足");
         return;
     }
     selection = {0, 0, 0, 0};
@@ -552,7 +551,7 @@ void App::command(int id, bool right)
     {
         tool = (Tool)(id - CMD_TOOL);
         if (tool != SELECT) selection = {0, 0, 0, 0};
-        set_status("就绪", "Ready");
+        set_status("xphoton.text.ready", "就绪");
         invalidate_all();
         return;
     }
@@ -607,7 +606,7 @@ void App::command(int id, bool right)
             else
             {
                 history.cancel(canvas);
-                set_status("内存不足", "Not enough memory");
+                set_status("xphoton.text.not_enough_memory", "内存不足");
             }
             selection = {0, 0, 0, 0};
         }
@@ -785,7 +784,7 @@ void App::pointer_down(int x, int y, int button)
         if (!flood_fill(canvas, point, button == 3 ? secondary : primary, &changed))
         {
             history.cancel(canvas);
-            set_status("内存不足，填充已取消", "Not enough memory; fill was cancelled");
+            set_status("xphoton.text.not_enough_memory_fill_was_cancelled", "内存不足，填充已取消");
         }
         else
             commit_edit();

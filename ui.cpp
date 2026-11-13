@@ -63,11 +63,16 @@ static void text(App &app, int x, int y, const char *value, UINT32 color = TEXT,
 
 const char *tool_name(const App &app, Tool tool)
 {
-    static const char *zh[TOOL_COUNT] = {"铅笔", "画笔", "橡皮", "填充", "吸管",
-                                         "直线", "矩形", "椭圆", "选择", "平移"};
-    static const char *en[TOOL_COUNT] = {"Pencil", "Brush",     "Eraser",  "Fill",   "Picker",
-                                         "Line",   "Rectangle", "Ellipse", "Select", "Pan"};
-    return app.tr(zh[tool], en[tool]);
+    const char *fallback[TOOL_COUNT] = {
+        "铅笔", "画笔", "橡皮", "填充", "吸管", "直线", "矩形", "椭圆", "选择", "平移"
+    };
+    const char *keys[TOOL_COUNT] = {
+        "xphoton.tool_or_menu.pencil", "xphoton.tool_or_menu.brush", "xphoton.tool_or_menu.eraser",
+        "xphoton.tool_or_menu.fill", "xphoton.tool_or_menu.picker", "xphoton.tool_or_menu.line",
+        "xphoton.tool_or_menu.rectangle", "xphoton.tool_or_menu.ellipse", "xphoton.tool_or_menu.select",
+        "xphoton.tool_or_menu.pan"
+    };
+    return app.tr(keys[tool], fallback[tool]);
 }
 
 static bool enabled(const App &app, int id)
@@ -87,11 +92,11 @@ static bool enabled(const App &app, int id)
     return true;
 }
 
-static void control(App &app, int id, Rect rect, const char *zh, const char *en, const char *icon = NULL)
+static void control(App &app, int id, Rect rect, const char *key, const char *fallback, const char *icon = NULL)
 {
     if (app.control_count == 128) return;
     bool selected                     = id >= CMD_TOOL && id < CMD_TOOL + TOOL_COUNT && app.tool == id - CMD_TOOL;
-    app.controls[app.control_count++] = {id, rect, zh, en, icon, enabled(app, id), selected};
+    app.controls[app.control_count++] = {id, rect, key, fallback, icon, enabled(app, id), selected};
 }
 
 struct Flow
@@ -99,7 +104,7 @@ struct Flow
     App &app;
     int  x, y, row_height;
 
-    void add(int id, int w, const char *zh, const char *en, const char *icon = NULL)
+    void add(int id, int w, const char *key, const char *fallback, const char *icon = NULL)
     {
         w = minimum(w, maximum(1, app.width - 16));
         if (x + w > app.width - 8 && x > 8)
@@ -107,7 +112,7 @@ struct Flow
             x  = 8;
             y += row_height + 4;
         }
-        control(app, id, {x, y, w, row_height}, zh, en, icon);
+        control(app, id, {x, y, w, row_height}, key, fallback, icon);
         x += w + 4;
     }
 };
@@ -122,8 +127,8 @@ static Rect dialog_rect(const App &app)
 
 static int modal_field_offset(const App &app)
 {
-    const char *first = app.modal == MODAL_COLOR ? "Hex RGB #" : app.tr("宽度（像素）", "Width (px)");
-    const char *second = app.tr("高度（像素）", "Height (px)");
+    const char *first = app.modal == MODAL_COLOR ? app.tr("xphoton.dialog.hex_rgb", "Hex RGB #") : app.tr("xphoton.text.width_px", "宽度（像素）");
+    const char *second = app.tr("xphoton.text.height_px", "高度（像素）");
     int label_width = (int)xapi_CalcTextWidth((char *)first, 13);
     if (app.modal != MODAL_COLOR)
         label_width = maximum(label_width, (int)xapi_CalcTextWidth((char *)second, 13));
@@ -133,43 +138,43 @@ static int modal_field_offset(const App &app)
 struct MenuEntry
 {
     int         id;
-    const char *zh, *en;
+    const char *key, *fallback;
 };
 
 static const MenuEntry FILE_MENU[] = {
-    {CMD_NEW,     "新建                   Ctrl+N",  "New                    Ctrl+N" },
-    {CMD_OPEN,    "打开…                 Ctrl+O", "Open...                Ctrl+O" },
-    {CMD_SAVE,    "保存                   Ctrl+S",  "Save                   Ctrl+S" },
-    {CMD_SAVE_AS, "另存为…      Ctrl+Shift+S",   "Save As...        Ctrl+Shift+S"},
-    {CMD_EXIT,    "退出",                           "Exit"                          }
+    {CMD_NEW,     "xphoton.menu.new_ctrl_n", "新建                   Ctrl+N" },
+    {CMD_OPEN,    "xphoton.menu.open_ctrl_o", "打开…                 Ctrl+O" },
+    {CMD_SAVE,    "xphoton.menu.save_ctrl_s", "保存                   Ctrl+S" },
+    {CMD_SAVE_AS, "xphoton.menu.save_as_ctrl_shift_s", "另存为…      Ctrl+Shift+S"},
+    {CMD_EXIT,    "xphoton.menu.exit", "退出"                          }
 };
 static const MenuEntry EDIT_MENU[] = {
-    {CMD_UNDO,       "撤销                   Ctrl+Z",   "Undo                   Ctrl+Z"},
-    {CMD_REDO,       "重做                   Ctrl+Y",   "Redo                   Ctrl+Y"},
-    {CMD_CUT,        "剪切                   Ctrl+X",   "Cut                    Ctrl+X"},
-    {CMD_COPY,       "复制                   Ctrl+C",   "Copy                   Ctrl+C"},
-    {CMD_PASTE,      "粘贴                   Ctrl+V",   "Paste                  Ctrl+V"},
-    {CMD_DELETE,     "删除选区                  Del", "Delete selection          Del"},
-    {CMD_SELECT_ALL, "全选                   Ctrl+A",   "Select All             Ctrl+A"},
-    {CMD_DESELECT,   "取消选择                  Esc", "Deselect                  Esc"}
+    {CMD_UNDO,       "xphoton.menu.undo_ctrl_z", "撤销                   Ctrl+Z"},
+    {CMD_REDO,       "xphoton.menu.redo_ctrl_y", "重做                   Ctrl+Y"},
+    {CMD_CUT,        "xphoton.menu.cut_ctrl_x", "剪切                   Ctrl+X"},
+    {CMD_COPY,       "xphoton.menu.copy_ctrl_c", "复制                   Ctrl+C"},
+    {CMD_PASTE,      "xphoton.menu.paste_ctrl_v", "粘贴                   Ctrl+V"},
+    {CMD_DELETE,     "xphoton.menu.delete_selection_del", "删除选区                  Del"},
+    {CMD_SELECT_ALL, "xphoton.menu.select_all_ctrl_a", "全选                   Ctrl+A"},
+    {CMD_DESELECT,   "xphoton.menu.deselect_esc", "取消选择                  Esc"}
 };
 static const MenuEntry VIEW_MENU[] = {
-    {CMD_ZOOM_IN,     "放大                   Ctrl++",   "Zoom In                Ctrl++"},
-    {CMD_ZOOM_OUT,    "缩小                   Ctrl+-",   "Zoom Out               Ctrl+-"},
-    {CMD_ACTUAL_SIZE, "实际大小（100%）",            "Actual Size (100%)"           },
-    {CMD_FIT,         "适应窗口               Ctrl+0", "Fit to Window          Ctrl+0"}
+    {CMD_ZOOM_IN,     "xphoton.menu.zoom_in_ctrl", "放大                   Ctrl++"},
+    {CMD_ZOOM_OUT,    "xphoton.menu.zoom_out_ctrl", "缩小                   Ctrl+-"},
+    {CMD_ACTUAL_SIZE, "xphoton.menu.actual_size_100", "实际大小（100%）"           },
+    {CMD_FIT,         "xphoton.menu.fit_to_window_ctrl_0", "适应窗口               Ctrl+0"}
 };
 static const MenuEntry IMAGE_MENU[] = {
-    {CMD_CROP,          "裁剪到选区",      "Crop to Selection"      },
-    {CMD_RESIZE_CANVAS, "画布尺寸…",      "Canvas Size..."         },
-    {CMD_RESIZE_IMAGE,  "缩放图像…",      "Resize Image..."        },
-    {CMD_ROTATE_RIGHT,  "顺时针旋转 90°", "Rotate 90 degrees Right"},
-    {CMD_ROTATE_LEFT,   "逆时针旋转 90°", "Rotate 90 degrees Left" },
-    {CMD_FLIP_H,        "水平翻转",         "Flip Horizontal"        },
-    {CMD_FLIP_V,        "垂直翻转",         "Flip Vertical"          }
+    {CMD_CROP,          "xphoton.menu.crop_to_selection", "裁剪到选区"      },
+    {CMD_RESIZE_CANVAS, "xphoton.menu.canvas_size", "画布尺寸…"         },
+    {CMD_RESIZE_IMAGE,  "xphoton.menu.resize_image", "缩放图像…"        },
+    {CMD_ROTATE_RIGHT,  "xphoton.menu.rotate_90_degrees_right", "顺时针旋转 90°"},
+    {CMD_ROTATE_LEFT,   "xphoton.menu.rotate_90_degrees_left", "逆时针旋转 90°" },
+    {CMD_FLIP_H,        "xphoton.menu.flip_horizontal", "水平翻转"        },
+    {CMD_FLIP_V,        "xphoton.menu.flip_vertical", "垂直翻转"          }
 };
 static const MenuEntry HELP_MENU[] = {
-    {CMD_ABOUT, "关于与快捷键              F1", "About & Shortcuts          F1"}
+    {CMD_ABOUT, "xphoton.menu.about_shortcuts_f1", "关于与快捷键              F1"}
 };
 
 static void menu_entries(int index, const MenuEntry **entries, int *count)
@@ -201,12 +206,17 @@ static void menu_entries(int index, const MenuEntry **entries, int *count)
 
 static Rect menu_header_rect(const App &app, int index)
 {
-    const char *zh[] = {"文件", "编辑", "查看", "图像", "帮助"};
-    const char *en[] = {"File", "Edit", "View", "Image", "Help"};
+    const char *fallback[] = {
+        "文件", "编辑", "查看", "图像", "帮助"
+    };
+    const char *keys[] = {
+        "xphoton.tool_or_menu.file", "xphoton.tool_or_menu.edit", "xphoton.tool_or_menu.view",
+        "xphoton.tool_or_menu.image", "xphoton.tool_or_menu.help"
+    };
     int x = 8;
     for (int i = 0; i <= index; ++i)
     {
-        int width = maximum(60, (int)xapi_CalcTextWidth((char *)app.tr(zh[i], en[i]), 13) + 16);
+        int width = maximum(60, (int)xapi_CalcTextWidth((char *)app.tr(keys[i], fallback[i]), 13) + 16);
         if (i == index) return {x, 2, width, 26};
         x += width + 4;
     }
@@ -223,11 +233,11 @@ static void overlay_controls(App &app)
         if (app.modal == MODAL_UNSAVED || app.modal == MODAL_OVERWRITE)
         {
             control(app, CMD_MODAL_SAVE, {box.x + 16, y, bw, 30},
-                    app.modal == MODAL_OVERWRITE ? "替换 (S)" : "保存 (S)",
-                    app.modal == MODAL_OVERWRITE ? "Replace (S)" : "Save (S)");
+                    app.modal == MODAL_OVERWRITE ? "xphoton.control.replace_s" : "xphoton.control.save_s",
+                    app.modal == MODAL_OVERWRITE ? "替换 (S)" : "保存 (S)");
             if (app.modal == MODAL_UNSAVED)
-                control(app, CMD_MODAL_DISCARD, {box.x + 22 + bw, y, bw, 30}, "不保存 (D)", "Discard (D)");
-            control(app, CMD_MODAL_CANCEL, {box.x + box.w - bw - 16, y, bw, 30}, "取消", "Cancel");
+                control(app, CMD_MODAL_DISCARD, {box.x + 22 + bw, y, bw, 30}, "xphoton.control.discard_d", "不保存 (D)");
+            control(app, CMD_MODAL_CANCEL, {box.x + box.w - bw - 16, y, bw, 30}, "xphoton.control.cancel", "取消");
         }
         else
         {
@@ -239,9 +249,9 @@ static void overlay_controls(App &app)
                 if (app.modal != MODAL_COLOR)
                     control(app, CMD_FIELD_TWO, {box.x + field_offset, box.y + 124,
                             maximum(1, box.w - field_offset - 24), 32}, "", "");
-                control(app, CMD_MODAL_CANCEL, {box.x + box.w - 2 * bw - 22, y, bw, 30}, "取消", "Cancel");
+                control(app, CMD_MODAL_CANCEL, {box.x + box.w - 2 * bw - 22, y, bw, 30}, "xphoton.control.cancel", "取消");
             }
-            control(app, CMD_MODAL_OK, {box.x + box.w - bw - 16, y, bw, 30}, "确定", "OK");
+            control(app, CMD_MODAL_OK, {box.x + box.w - bw - 16, y, bw, 30}, "xphoton.control.ok", "确定");
         }
     }
     else if (app.menu >= 0)
@@ -252,39 +262,44 @@ static void overlay_controls(App &app)
         int w = minimum(280, app.width - 8);
         int x = clamp(menu_header_rect(app, app.menu).x, 4, maximum(4, app.width - w - 4));
         for (int i = 0; i < count; ++i)
-            control(app, entries[i].id, {x + 2, 32 + i * 30, w - 4, 30}, entries[i].zh, entries[i].en);
+            control(app, entries[i].id, {x + 2, 32 + i * 30, w - 4, 30}, entries[i].key, entries[i].fallback);
     }
 }
 
 void App::layout()
 {
     control_count    = 0;
-    const char *zh[] = {"文件", "编辑", "查看", "图像", "帮助"};
-    const char *en[] = {"File", "Edit", "View", "Image", "Help"};
+    const char *fallback[] = {
+        "文件", "编辑", "查看", "图像", "帮助"
+    };
+    const char *keys[] = {
+        "xphoton.tool_or_menu.file", "xphoton.tool_or_menu.edit", "xphoton.tool_or_menu.view",
+        "xphoton.tool_or_menu.image", "xphoton.tool_or_menu.help"
+    };
     for (int i = 0; i < 5; ++i)
-        control(*this, CMD_MENU + i, menu_header_rect(*this, i), zh[i], en[i]);
+        control(*this, CMD_MENU + i, menu_header_rect(*this, i), keys[i], fallback[i]);
     Flow quick = {*this, 8, 36, 30};
-    quick.add(CMD_NEW, 76, "新建", "New", "file");
-    quick.add(CMD_OPEN, 78, "打开", "Open", "folder-open");
-    quick.add(CMD_SAVE, 78, "保存", "Save", "floppy-disk");
-    quick.add(CMD_SAVE_AS, 100, "另存为", "Save As", "file-export");
-    quick.add(CMD_UNDO, 80, "撤销", "Undo", "rotate-left");
-    quick.add(CMD_REDO, 80, "重做", "Redo", "rotate-right");
-    quick.add(CMD_CROP, 80, "裁剪", "Crop", "crop-simple");
+    quick.add(CMD_NEW, 76, "xphoton.control.new", "新建", "file");
+    quick.add(CMD_OPEN, 78, "xphoton.control.open", "打开", "folder-open");
+    quick.add(CMD_SAVE, 78, "xphoton.control.save", "保存", "floppy-disk");
+    quick.add(CMD_SAVE_AS, 100, "xphoton.control.save_as", "另存为", "file-export");
+    quick.add(CMD_UNDO, 80, "xphoton.control.undo", "撤销", "rotate-left");
+    quick.add(CMD_REDO, 80, "xphoton.control.redo", "重做", "rotate-right");
+    quick.add(CMD_CROP, 80, "xphoton.control.crop", "裁剪", "crop-simple");
     Flow        tools             = {*this, 8, quick.y + 38, 44};
     const char *icons[TOOL_COUNT] = {"pencil", "paintbrush",    "eraser", "fill-drip",    "eye-dropper",
                                      "minus",  "vector-square", "circle", "object-group", "hand"};
     for (int i = 0; i < TOOL_COUNT; ++i)
-        tools.add(CMD_TOOL + i, 78, tool_name(*this, (Tool)i), tool_name(*this, (Tool)i), icons[i]);
+        tools.add(CMD_TOOL + i, 78, "", tool_name(*this, (Tool)i), icons[i]);
     Flow options = {*this, 8, tools.y + 52, 28};
-    options.add(CMD_SIZE_DOWN, 26, "-", "-");
+    options.add(CMD_SIZE_DOWN, 26, "", "-");
     options.add(CMD_SIZE_UP, 68, "", "");
-    options.add(CMD_SIZE_UP, 26, "+", "+");
+    options.add(CMD_SIZE_UP, 26, "", "+");
     options.add(CMD_STYLE, 132, "", "");
     options.add(CMD_PRIMARY, 28, "", "");
     options.add(CMD_SECONDARY, 28, "", "");
-    options.add(CMD_SWAP_COLORS, 28, "X", "X");
-    options.add(CMD_CUSTOM_COLOR, 68, "颜色…", "Color...");
+    options.add(CMD_SWAP_COLORS, 28, "", "X");
+    options.add(CMD_CUSTOM_COLOR, 68, "xphoton.control.color", "颜色…");
     for (int i = 0; i < 24; ++i)
         options.add(CMD_PALETTE + i, 18, "", "");
     int top   = minimum(options.y + 38, maximum(0, height - 72));
@@ -313,10 +328,10 @@ void App::layout()
                         vertical_scroll.y + view.scroll_y * (view.area.h - thumb_h) / maximum(1, scaled_h - view.area.h),
                         10, thumb_h};
     int y            = maximum(0, height - 27);
-    control(*this, CMD_ZOOM_OUT, {maximum(0, width - 218), y, 26, 24}, "-", "-");
+    control(*this, CMD_ZOOM_OUT, {maximum(0, width - 218), y, 26, 24}, "", "-");
     control(*this, CMD_ACTUAL_SIZE, {maximum(0, width - 188), y, 64, 24}, "", "");
-    control(*this, CMD_ZOOM_IN, {maximum(0, width - 120), y, 26, 24}, "+", "+");
-    control(*this, CMD_FIT, {maximum(0, width - 90), y, 82, 24}, "适应窗口", "Fit");
+    control(*this, CMD_ZOOM_IN, {maximum(0, width - 120), y, 26, 24}, "", "+");
+    control(*this, CMD_FIT, {maximum(0, width - 90), y, 82, 24}, "xphoton.control.fit", "适应窗口");
     overlay_controls(*this);
 }
 
@@ -452,9 +467,9 @@ static void draw_control(App &app, const Control &item, bool menu_item = false)
     bool hovered     = item.enabled && item.rect.contains(app.mouse.x, app.mouse.y);
     fill(app, item.rect, active ? SELECTED : hovered ? 0xeff5fcff : PANEL);
     if (!menu_header && !menu_item) outline(app, item.rect, active ? ACCENT : BORDER);
-    const char *label = app.tr(item.zh, item.en);
+    const char *label = item.key[0] ? app.tr(item.key, item.fallback) : item.fallback;
     char        dynamic[64];
-    if (item.id == CMD_SIZE_UP && !item.zh[0])
+    if (item.id == CMD_SIZE_UP && !item.fallback[0])
     {
         snprintf(dynamic, sizeof(dynamic), "%d px", app.brush_size);
         label = dynamic;
@@ -466,9 +481,13 @@ static void draw_control(App &app, const Control &item, bool menu_item = false)
     }
     if (item.id == CMD_STYLE)
     {
-        const char *zh[] = {"轮廓", "填充", "轮廓 + 填充"};
-        const char *en[] = {"Outline", "Fill", "Outline + Fill"};
-        label            = app.tr(zh[app.style], en[app.style]);
+        const char *fallback[] = {
+            "轮廓", "填充", "轮廓 + 填充"
+        };
+        const char *keys[] = {
+            "xphoton.tool_or_menu.outline", "xphoton.tool_or_menu.fill", "xphoton.tool_or_menu.outline_fill"
+        };
+        label            = app.tr(keys[app.style], fallback[app.style]);
     }
     UINT32 color       = !item.enabled ? 0xa6b0bfff : active ? ACCENT : TEXT;
     bool   tool_button = item.id >= CMD_TOOL && item.id < CMD_TOOL + TOOL_COUNT;
@@ -556,7 +575,7 @@ void draw_canvas(App &app, Rect region)
     Pixel    *strip = (Pixel *)malloc(count * sizeof(Pixel));
     if (!strip)
     {
-        app.set_status("显示缓冲区内存不足", "Not enough memory for display buffer");
+        app.set_status("xphoton.text.not_enough_memory_for_display_buffer", "显示缓冲区内存不足");
         return;
     }
     Point origin   = app.view.origin(app.canvas);
@@ -609,63 +628,63 @@ void draw_overlays(App &app)
         const char *title = "xPhoton";
         switch (app.modal)
         {
-        case MODAL_UNSAVED: title = app.tr("保存修改？", "Save changes?"); break;
-        case MODAL_OVERWRITE: title = app.tr("替换已有图片？", "Replace existing image?"); break;
-        case MODAL_NEW: title = app.tr("新建画布", "New canvas"); break;
-        case MODAL_CANVAS_SIZE: title = app.tr("调整画布尺寸", "Canvas size"); break;
-        case MODAL_IMAGE_SIZE: title = app.tr("缩放图像", "Resize image"); break;
-        case MODAL_COLOR: title = app.tr("自定义颜色", "Custom color"); break;
+        case MODAL_UNSAVED: title = app.tr("xphoton.text.save_changes", "保存修改？"); break;
+        case MODAL_OVERWRITE: title = app.tr("xphoton.text.replace_existing_image", "替换已有图片？"); break;
+        case MODAL_NEW: title = app.tr("xphoton.text.new_canvas", "新建画布"); break;
+        case MODAL_CANVAS_SIZE: title = app.tr("xphoton.text.canvas_size", "调整画布尺寸"); break;
+        case MODAL_IMAGE_SIZE: title = app.tr("xphoton.text.resize_image", "缩放图像"); break;
+        case MODAL_COLOR: title = app.tr("xphoton.text.custom_color", "自定义颜色"); break;
         case MODAL_ABOUT: title = "xPhoton"; break;
         default: break;
         }
         text(app, box.x + 20, box.y + 22, title, ACCENT, 18, box.w - 40);
         if (app.modal == MODAL_UNSAVED)
         {
-            text(app, box.x + 20, box.y + 70, app.tr("当前图片有尚未保存的修改。", "This image has unsaved changes."),
+            text(app, box.x + 20, box.y + 70, app.tr("xphoton.text.this_image_has_unsaved_changes", "当前图片有尚未保存的修改。"),
                  TEXT, 14, box.w - 40);
             text(app, box.x + 20, box.y + 104,
-                 app.tr("请选择保存、不保存或取消。", "Save, discard, or cancel to keep editing."), MUTED, 13,
+                 app.tr("xphoton.text.save_discard_or_cancel_to_keep_editing", "请选择保存、不保存或取消。"), MUTED, 13,
                  box.w - 40);
         }
         else if (app.modal == MODAL_OVERWRITE)
         {
             text(app, box.x + 20, box.y + 70, app.pending_path, TEXT, 13, box.w - 40);
             text(app, box.x + 20, box.y + 104,
-                 app.tr("此文件已存在。替换后将保存当前图片。", "This file exists. Replace it with the current image?"),
+                 app.tr("xphoton.text.this_file_exists_replace_it_with_the_current_image", "此文件已存在。替换后将保存当前图片。"),
                  MUTED, 13, box.w - 40);
         }
         else if (app.modal == MODAL_ABOUT)
         {
-            const char *lines_zh[] = {"为 XJ380 设计的轻量位图编辑器",
-                                      "PNG / BMP 保存 · PNG / BMP / JPEG 打开",
-                                      "B 画笔 · P 铅笔 · E 橡皮 · F 填充 · I 吸管",
-                                      "L 直线 · R 矩形 · O 椭圆 · S 选区 · H 平移",
-                                      "Ctrl+滚轮缩放 · 空格 / 中键拖动画布",
-                                      "Shift 约束形状 · [ ] 调整粗细 · X 交换颜色",
-                                      "Ctrl+Z / Y 撤销重做 · Ctrl+S 保存",
-                                      "未保存时请通过“文件 → 退出”关闭。"};
-            const char *lines_en[] = {
-                "A lightweight bitmap editor for XJ380",         "Save PNG / BMP; open PNG / BMP / JPEG",
-                "B Brush  P Pencil  E Eraser  F Fill  I Picker", "L Line  R Rectangle  O Ellipse  S Select  H Pan",
-                "Ctrl+wheel: zoom; Space / middle drag: pan",    "Shift: constrain; [ ]: size; X: swap colors",
-                "Ctrl+Z / Y: undo / redo; Ctrl+S: save",         "Use File > Exit to save changes before closing."};
+            const char *lines_fallback[] = {
+                "为 XJ380 设计的轻量位图编辑器", "PNG / BMP 保存 · PNG / BMP / JPEG 打开", "B 画笔 · P 铅笔 · E 橡皮 · F 填充 · I 吸管",
+                "L 直线 · R 矩形 · O 椭圆 · S 选区 · H 平移", "Ctrl+滚轮缩放 · 空格 / 中键拖动画布", "Shift 约束形状 · [ ] 调整粗细 · X 交换颜色",
+                "Ctrl+Z / Y 撤销重做 · Ctrl+S 保存", "未保存时请通过“文件 → 退出”关闭。"
+            };
+            const char *lines_keys[] = {
+                "xphoton.help.a_lightweight_bitmap_editor_for_xj380", "xphoton.help.save_png_bmp_open_png_bmp_jpeg",
+                "xphoton.help.b_brush_p_pencil_e_eraser_f_fill_i_picker",
+                "xphoton.help.l_line_r_rectangle_o_ellipse_s_select_h_pan",
+                "xphoton.help.ctrl_wheel_zoom_space_middle_drag_pan", "xphoton.help.shift_constrain_size_x_swap_colors",
+                "xphoton.help.ctrl_z_y_undo_redo_ctrl_s_save",
+                "xphoton.help.use_file_exit_to_save_changes_before_closing"
+            };
             for (int i = 0; i < 8; ++i)
-                text(app, box.x + 20, box.y + 60 + i * 25, app.tr(lines_zh[i], lines_en[i]), i ? MUTED : TEXT, 12,
+                text(app, box.x + 20, box.y + 60 + i * 25, app.tr(lines_keys[i], lines_fallback[i]), i ? MUTED : TEXT, 12,
                      box.w - 40);
         }
         else
         {
             const int label_width = maximum(0, modal_field_offset(app) - 32);
             text(app, box.x + 20, xtext_reference_y(box.y + 80, 32, XTEXT_FONT_UI, 13),
-                 app.modal == MODAL_COLOR ? "Hex RGB #" : app.tr("宽度（像素）", "Width (px)"), TEXT, 13, label_width);
+                 app.modal == MODAL_COLOR ? app.tr("xphoton.dialog.hex_rgb", "Hex RGB #") : app.tr("xphoton.text.width_px", "宽度（像素）"), TEXT, 13, label_width);
             if (app.modal != MODAL_COLOR)
                 text(app, box.x + 20, xtext_reference_y(box.y + 124, 32, XTEXT_FONT_UI, 13),
-                     app.tr("高度（像素）", "Height (px)"), TEXT, 13, label_width);
+                     app.tr("xphoton.text.height_px", "高度（像素）"), TEXT, 13, label_width);
             const char *hint =
-                app.modal == MODAL_COLOR ? app.tr("输入六位颜色，例如 176BD6", "Six digits, for example 176BD6")
+                app.modal == MODAL_COLOR ? app.tr("xphoton.text.six_digits_for_example_176bd6", "输入六位颜色，例如 176BD6")
                 : app.modal == MODAL_IMAGE_SIZE
-                    ? app.tr("最近邻缩放；Tab 切换输入框", "Nearest neighbor; Tab switches fields")
-                    : app.tr("左上角固定；总像素不超过 8,388,608", "Top-left anchored; at most 8,388,608 pixels");
+                    ? app.tr("xphoton.text.nearest_neighbor_tab_switches_fields", "最近邻缩放；Tab 切换输入框")
+                    : app.tr("xphoton.text.top_left_anchored_at_most_8_388_608_pixels", "左上角固定；总像素不超过 8,388,608");
             text(app, box.x + 20, box.y + box.h - 78, hint, MUTED, 12, box.w - 40);
         }
         for (int i = 0; i < app.control_count; ++i)

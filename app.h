@@ -81,7 +81,7 @@ struct Control
 {
     int         id;
     Rect        rect;
-    const char *zh, *en, *icon;
+    const char *key, *fallback, *icon;
     bool        enabled, selected;
 };
 
@@ -121,8 +121,8 @@ class App {
     void        cancel_drag();
     void        invalidate(Rect rect);
     void        invalidate_all();
-    void        set_status(const char *zh, const char *en);
-    const char *tr(const char *zh, const char *en) const;
+    void        set_status(const char *key, const char *fallback);
+    const char *tr(const char *key, const char *fallback) const;
     void        update_title();
     void        render();
     void        layout();
